@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Road Accident Analytics Dashboard</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Leaflet Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <style>
+        :root {
+            /* Light Theme Basics */
+            --bg-color: #f3f4f6;
+            --surface-color: #ffffff;
+            --text-main: #111827;
+            --text-muted: #6b7280;
+            --border-color: #e5e7eb;
+            
+            /* Premium Accent Colors */
+            --accent-primary: #4f46e5;
+            --accent-secondary: #818cf8;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+
+        [data-theme="dark"] {
+            /* Dark Theme Settings */
+            --bg-color: #0f172a;
+            --surface-color: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.4);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.5);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            transition: background-color 0.3s ease, color 0.3s ease;
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Sidebar Navigation */
+        .sidebar {
+            width: 250px;
+            background-color: var(--surface-color);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s ease;
+        }
+
+        .logo {
+            padding: 24px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--accent-primary);
+        }
+
+        .nav-links {
+            padding: 20px 0;
+            flex-grow: 1;
+        }
+
+        .nav-item {
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: all 0.2s;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background-color: rgba(79, 70, 229, 0.1);
+            color: var(--accent-primary);
+            border-right: 3px solid var(--accent-primary);
+        }
+
+        /* Main Content Container */
+        .main-content {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        /* Header / Topbar */
+        .topbar {
+            background-color: var(--surface-color);
+            padding: 16px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: var(--shadow-sm);
+            z-index: 10;
+        }
+
+        .search-wrapper {
+            display: flex;
+            align-items: center;
+            background-color: var(--bg-color);
+            border-radius: 8px;
+            padding: 8px 16px;
+            width: 300px;
+            border: 1px solid var(--border-color);
+        }
+
+        .search-wrapper input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-main);
+            margin-left: 8px;
+            width: 100%;
+            font-family: inherit;
+        }
+
+        .top-actions {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.25rem;
+            cursor: pointer;
+            transition: color 0.2s;
+            padding: 8px;
+            border-radius: 50%;
+        }
+
+        .icon-btn:hover {
+            color: var(--accent-primary);
+            background-color: var(--bg-color);
+        }
+
+        .btn {
+            background-color: var(--accent-primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .btn:hover { background-color: #4338ca; }
+        .btn:active { transform: scale(0.98); }
+        .btn-outline {
+            background-color: transparent;
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+        }
+        .btn-outline:hover { background-color: var(--bg-color); }
+
+        /* Dashboard Content Area */
+        .dashboard-container {
+            padding: 32px;
+            max-width: 1600px;
+            margin: 0 auto;
+            width: 100%;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        /* Statistical Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background-color: var(--surface-color);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 4px;
+        }
+
+        .stat-card.total::before { background-color: var(--accent-primary); }
+        .stat-card.deaths::before { background-color: var(--danger); }
+        .stat-card.injuries::before { background-color: var(--warning); }
+        .stat-card.today::before { background-color: var(--success); }
+
+        .stat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .stat-value {
+            font-size: 2.25rem;
+            font-weight: 700;
+            margin-top: 12px;
+            color: var(--text-main);
+        }
+
+        /* Charts Layout */
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .chart-card {
+            background-color: var(--surface-color);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border-color);
+        }
+
+        .chart-card h3 {
+            margin-bottom: 20px;
+            font-weight: 600;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Table Area */
+        .data-section {
+            background-color: var(--surface-color);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border-color);
+        }
+
+        .data-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .filters {
+            display: flex;
+            gap: 12px;
+        }
+
+        select, input[type="date"], input[type="time"] {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-family: inherit;
+            outline: none;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background-color: var(--bg-color);
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+            padding: 16px;
+            text-align: left;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 16px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-main);
+            font-size: 0.9rem;
+        }
+
+        tbody tr:hover { background-color: rgba(0, 0, 0, 0.02); }
+        [data-theme="dark"] tbody tr:hover { background-color: rgba(255, 255, 255, 0.02); }
+
+        .badge {
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .badge.fatal { background-color: rgba(239, 68, 68, 0.1); color: var(--danger); }
+        .badge.severe { background-color: rgba(245, 158, 11, 0.1); color: var(--warning); }
+        .badge.minor { background-color: rgba(16, 185, 129, 0.1); color: var(--success); }
+
+        .action-btns button {
+            background: none; border:none; cursor: pointer; padding: 4px 8px;
+            color: var(--text-muted); transition: color 0.2s;
+        }
+        .action-btns .edit-btn:hover { color: var(--accent-primary); }
+        .action-btns .del-btn:hover { color: var(--danger); }
+
+        /* Modal Base */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            animation: fadeIn 0.3s;
+        }
+
+        .modal-content {
+            background-color: var(--surface-color);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 500px;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+            animation: slideUp 0.3s;
+        }
+
+        .modal-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-body {
+            padding: 24px;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+        }
+
+        .modal-footer {
+            padding: 16px 24px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            background-color: var(--bg-color);
+        }
+
+        /* Auto Insights */
+        .insights-banner {
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.1), rgba(129, 140, 248, 0.1));
+            border-left: 4px solid var(--accent-primary);
+            padding: 16px 24px;
+            border-radius: 8px;
+            margin-bottom: 32px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        
+        .insights-banner i { color: var(--accent-primary); font-size: 1.5rem; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Toasts */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .toast {
+            background-color: var(--surface-color);
+            color: var(--text-main);
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: var(--shadow-lg);
+            border-left: 4px solid var(--accent-primary);
+            animation: slideIn 0.3s ease forwards;
+        }
+        
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    </style>
+</head>
+<body data-theme="dark">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="logo">
+            <i class="fa-solid fa-car-burst"></i> RoadSense
+        </div>
+        <div class="nav-links">
+            <a href="#" id="nav-dashboard" class="nav-item active" onclick="switchView('dashboard', 'nav-dashboard')"><i class="fa-solid fa-chart-pie"></i> Dashboard</a>
+            <a href="#data-table-section" id="nav-records" class="nav-item" onclick="switchView('records', 'nav-records')"><i class="fa-solid fa-table"></i> Records</a>
+            <a href="#" id="nav-maps" class="nav-item" onclick="switchView('maps', 'nav-maps')"><i class="fa-solid fa-map-location-dot"></i> Maps</a>
+            <a href="#" id="nav-settings" class="nav-item" onclick="switchView('settings', 'nav-settings')"><i class="fa-solid fa-gear"></i> Settings</a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Topbar -->
+        <header class="topbar">
+            <div class="search-wrapper">
+                <i class="fa-solid fa-magnifying-glass text-muted"></i>
+                <input type="text" id="global-search" placeholder="Search locations, causes..." onkeyup="filterTable()">
+            </div>
+            <div class="top-actions">
+                <button class="btn btn-outline" onclick="window.print()" style="padding: 6px 12px; margin-right: 8px;">
+                    <i class="fa-solid fa-print"></i> Report
+                </button>
+                <button class="icon-btn" onclick="toggleTheme()" title="Toggle Dark/Light Mode">
+                    <i class="fa-solid fa-sun" id="theme-icon"></i>
+                </button>
+                <div style="width:36px; height:36px; border-radius:50%; background:var(--accent-primary); display:grid; place-items:center; color:white; font-weight:bold;">
+                    JD
+                </div>
+            </div>
+        </header>
+
+        <!-- Dashboard Body -->
+        <div class="dashboard-container" id="view-dashboard">
+            
+            <div class="insights-banner">
+                <i class="fa-solid fa-lightbulb"></i>
+                <div>
+                    <h4 style="margin-bottom: 4px; color: var(--text-main);">AI Insight</h4>
+                    <span id="ai-insight-text" style="color: var(--text-muted); font-size: 0.9rem;">Analyzing current crash profiles to generate dynamic insights...</span>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-grid">
+                <div class="stat-card total">
+                    <div class="stat-header"><span>Total Incidents</span> <i class="fa-solid fa-car-burst"></i></div>
+                    <div class="stat-value" id="stat-total">0</div>
+                </div>
+                <div class="stat-card deaths">
+                    <div class="stat-header"><span>Fatalities</span> <i class="fa-solid fa-skull"></i></div>
+                    <div class="stat-value" id="stat-deaths">0</div>
+                </div>
+                <div class="stat-card injuries">
+                    <div class="stat-header"><span>Total Injuries</span> <i class="fa-solid fa-crutch"></i></div>
+                    <div class="stat-value" id="stat-injuries">0</div>
+                </div>
+                <div class="stat-card today">
+                    <div class="stat-header"><span>This Month</span> <i class="fa-regular fa-calendar-check"></i></div>
+                    <div class="stat-value" id="stat-recent">0</div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid var(--accent-secondary);">
+                    <div class="stat-header"><span>Peak Crash Time</span> <i class="fa-regular fa-clock"></i></div>
+                    <div class="stat-value" id="stat-time" style="font-size: 1.7rem; margin-top: 18px;">--</div>
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="charts-container">
+                <div class="chart-card">
+                    <h3><i class="fa-solid fa-chart-line"></i> Incident Trends</h3>
+                    <div style="height: 300px; display: flex; align-items: center; justify-content: center;">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3><i class="fa-solid fa-car"></i> Vehicle Types</h3>
+                    <div style="height: 300px; display: flex; align-items: center; justify-content: center;">
+                        <canvas id="vehicleChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3><i class="fa-solid fa-chart-pie"></i> Cause Breakdown</h3>
+                    <div style="height: 300px; display: flex; align-items: center; justify-content: center;">
+                        <canvas id="causeChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Table -->
+            <div class="data-section" id="data-table-section">
+                <div class="data-header">
+                    <h3><i class="fa-solid fa-database"></i> Accident Registry</h3>
+                    <div class="filters">
+                        <select id="filter-severity" onchange="filterTable()">
+                            <option value="">All Severities</option>
+                            <option value="Fatal">Fatal</option>
+                            <option value="Severe">Severe</option>
+                            <option value="Minor">Minor</option>
+                        </select>
+                        <button class="btn btn-outline" onclick="exportCSV()"><i class="fa-solid fa-file-csv"></i> Export</button>
+                        <button class="btn" onclick="openModal()"><i class="fa-solid fa-plus"></i> New Record</button>
+                    </div>
+                </div>
+                
+                <div style="overflow-x: auto;">
+                    <table id="accidents-table">
+                        <thead>
+                            <tr>
+                                <th>Date & Time</th>
+                                <th>Location</th>
+                                <th>Vehicle</th>
+                                <th>Cause</th>
+                                <th>Severity</th>
+                                <th>Casualties</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-body">
+                            <!-- Rows injected here via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Maps Body -->
+        <div class="dashboard-container" id="view-maps" style="display: none;">
+            <div class="data-section" style="padding: 0; overflow: hidden; display: flex; flex-direction: column; height: calc(100vh - 140px);">
+                <div style="padding: 24px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+                    <h3 style="margin: 0;"><i class="fa-solid fa-map-location-dot"></i> Incident Map Overview</h3>
+                    <div style="font-size: 0.85rem; color: var(--text-muted);"><i class="fa-solid fa-circle-info"></i> Estimated locations</div>
+                </div>
+                <div id="leaflet-map" style="flex-grow: 1; width: 100%; z-index: 1; min-height: 400px; background-color: #e5e5e5;"></div>
+            </div>
+        </div>
+
+        <!-- Settings Body -->
+        <div class="dashboard-container" id="view-settings" style="display: none;">
+            <div class="data-section" style="max-width: 600px; margin: 0 auto;">
+                <h3><i class="fa-solid fa-gear"></i> System Settings</h3>
+                <div style="margin-top: 24px;">
+                    <div class="form-group">
+                        <label>System Language</label>
+                        <select>
+                            <option>English</option>
+                            <option>Spanish</option>
+                            <option>French</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top: 16px;">
+                        <label>Theme Preference</label>
+                        <select onchange="if(this.value==='dark') { if(document.body.getAttribute('data-theme') !== 'dark') toggleTheme(); } else { if(document.body.getAttribute('data-theme') === 'dark') toggleTheme(); }">
+                            <option value="system">System Default</option>
+                            <option value="light">Light Mode</option>
+                            <option value="dark">Dark Mode</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top: 24px;">
+                        <label>Email Notifications</label>
+                        <div style="margin-top: 8px;">
+                            <input type="checkbox" id="notif-1" checked> <label for="notif-1" style="display: inline; font-weight: normal; cursor: pointer;">Daily Summary Reports</label>
+                        </div>
+                        <div style="margin-top: 8px;">
+                            <input type="checkbox" id="notif-2" checked> <label for="notif-2" style="display: inline; font-weight: normal; cursor: pointer;">Critical Incident Alerts</label>
+                        </div>
+                    </div>
+                    <button class="btn" style="margin-top: 32px; width: 100%; justify-content: center;" onclick="showToast('Settings saved successfully')">Save Preferences</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Form -->
+    <div class="modal" id="addModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Record Accident</h3>
+                <button class="icon-btn" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="accident-form">
+                    <input type="hidden" id="form-id">
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="form-group">
+                            <label>Date</label>
+                            <input type="date" id="form-date" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Time</label>
+                            <input type="time" id="form-time" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Location</label>
+                        <input type="text" id="form-location" placeholder="Street Name, City" required>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="form-group">
+                            <label>Vehicle Type</label>
+                            <select id="form-vehicle" required>
+                                <option value="Car">Car</option>
+                                <option value="Motorcycle">Motorcycle</option>
+                                <option value="Truck">Truck</option>
+                                <option value="Bus">Bus</option>
+                                <option value="Bicycle">Bicycle</option>
+                                <option value="Pedestrian">Pedestrian Involved</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Severity</label>
+                            <select id="form-severity" required>
+                                <option value="Minor">Minor</option>
+                                <option value="Severe">Severe</option>
+                                <option value="Fatal">Fatal</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Cause of Accident</label>
+                        <select id="form-cause" required>
+                            <option value="Speeding">Speeding</option>
+                            <option value="Distracted Driving">Distracted Driving</option>
+                            <option value="Drunk Driving">Drunk Driving</option>
+                            <option value="Weather Conditions">Weather Conditions</option>
+                            <option value="Reckless Driving">Reckless Driving</option>
+                            <option value="Mechanical Failure">Mechanical Failure</option>
+                            <option value="Unknown">Unknown/Other</option>
+                        </select>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="form-group">
+                            <label>Injuries</label>
+                            <input type="number" id="form-injuries" value="0" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Fatalities</label>
+                            <input type="number" id="form-deaths" value="0" min="0" required>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+                <button class="btn" onclick="saveData()">Save Record</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toasts container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script>
+        const API_URL = '/accidents';
+        let accidents = [];
+        let trendChartObj = null;
+        let causeChartObj = null;
+        let vehicleChartObj = null;
+        let mapObj = null;
+        let mapLayer = null;
+
+        // --- View Switching ---
+        function switchView(viewName, elementId = null) {
+            document.getElementById('view-dashboard').style.display = 'none';
+            document.getElementById('view-maps').style.display = 'none';
+            document.getElementById('view-settings').style.display = 'none';
+            
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            
+            if (viewName === 'dashboard' || viewName === 'records') {
+                document.getElementById('view-dashboard').style.display = 'block';
+                document.getElementById(elementId || 'nav-dashboard').classList.add('active');
+            } else if (viewName === 'maps') {
+                document.getElementById('view-maps').style.display = 'block';
+                document.getElementById('nav-maps').classList.add('active');
+                updateMap();
+                setTimeout(() => { if (mapObj) mapObj.invalidateSize(); }, 100);
+            } else if (viewName === 'settings') {
+                document.getElementById('view-settings').style.display = 'block';
+                document.getElementById('nav-settings').classList.add('active');
+            }
+        }
+
+        function updateMap() {
+            if (!document.getElementById('leaflet-map')) return;
+            if (!mapObj) {
+                mapObj = L.map('leaflet-map').setView([28.6139, 77.2090], 11);
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                    attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+                }).addTo(mapObj);
+                mapLayer = L.featureGroup().addTo(mapObj);
+            }
+
+            mapLayer.clearLayers();
+            let bounds = [];
+
+            accidents.forEach(acc => {
+                if (!acc.lat || !acc.lng) {
+                    acc.lat = 28.6139 + (Math.random() * 0.2 - 0.1);
+                    acc.lng = 77.2090 + (Math.random() * 0.2 - 0.1);
+                }
+
+                let color = '#10b981'; // minor (green)
+                if(acc.severity === 'Fatal') color = '#ef4444';
+                else if(acc.severity === 'Severe') color = '#f59e0b';
+
+                const circle = L.circleMarker([acc.lat, acc.lng], {
+                    radius: 8,
+                    fillColor: color,
+                    color: '#fff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                });
+
+                circle.bindPopup(`
+                    <div style="font-family: 'Inter', sans-serif; color: #111;">
+                        <strong style="font-size:1.1em">${acc.location}</strong><br>
+                        <span style="color:#666; font-size: 0.85rem;">${acc.date} ${acc.time.substring(0,5)}</span><br><br>
+                        <b>Severity:</b> ${acc.severity}<br>
+                        <b>Vehicle:</b> ${acc.vehicleType}<br>
+                        <b>Cause:</b> ${acc.cause}
+                    </div>
+                `);
+
+                circle.addTo(mapLayer);
+                bounds.push([acc.lat, acc.lng]);
+            });
+
+            if (bounds.length > 0) {
+                mapObj.fitBounds(bounds, { padding: [50, 50], maxZoom: 13 });
+            }
+        }
+
+        // --- Theme System ---
+        function toggleTheme() {
+            const body = document.body;
+            const isDark = body.getAttribute('data-theme') === 'dark';
+            const icon = document.getElementById('theme-icon');
+            
+            if (isDark) {
+                body.removeAttribute('data-theme');
+                icon.className = 'fa-solid fa-moon';
+                Chart.defaults.color = '#6b7280'; // Light mode chart axes
+            } else {
+                body.setAttribute('data-theme', 'dark');
+                icon.className = 'fa-solid fa-sun';
+                Chart.defaults.color = '#94a3b8'; // Dark mode chart axes
+            }
+            if(trendChartObj) trendChartObj.update();
+            if(causeChartObj) causeChartObj.update();
+            if(vehicleChartObj) vehicleChartObj.update();
+        }
+
+        // --- UI Toasts ---
+        function showToast(msg) {
+            const cont = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerHTML = `<i class="fa-solid fa-circle-check" style="color:var(--success); margin-right:8px;"></i> ${msg}`;
+            cont.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // --- Core Data Fetching ---
+        async function fetchAccidents() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error('Network response was not ok');
+                accidents = await response.json();
+                
+                // Sort by date descending
+                accidents.sort((a, b) => new Date(b.date) - new Date(a.date));
+                
+                renderTable();
+                updateStats();
+                updateCharts();
+                generateInsight();
+                if (mapObj) updateMap();
+            } catch (error) {
+                console.warn("Backend unavailable. Loading Demo Data...", error);
+                
+                // Demo Data Fallback
+                const now = new Date();
+                const thisMonth = now.toISOString().substring(0, 7);
+                const lastMonth = new Date(now.setMonth(now.getMonth() - 1)).toISOString().substring(0, 7);
+                
+                accidents = [
+                    { id: 1, date: `${thisMonth}-12`, time: "14:30:00", location: "Main St & 5th Ave", vehicleType: "Car", cause: "Speeding", severity: "Severe", injuries: 2, deaths: 0 },
+                    { id: 2, date: `${thisMonth}-05`, time: "08:15:00", location: "Highway 42", vehicleType: "Truck", cause: "Weather Conditions", severity: "Fatal", injuries: 1, deaths: 1 },
+                    { id: 3, date: `${lastMonth}-22`, time: "19:00:00", location: "Downtown Square", vehicleType: "Pedestrian", cause: "Distracted Driving", severity: "Minor", injuries: 1, deaths: 0 },
+                    { id: 4, date: `${lastMonth}-10`, time: "22:45:00", location: "River Road Bridge", vehicleType: "Motorcycle", cause: "Drunk Driving", severity: "Severe", injuries: 3, deaths: 0 },
+                    { id: 5, date: "2023-11-05", time: "11:20:00", location: "Oak Lane", vehicleType: "Bicycle", cause: "Reckless Driving", severity: "Minor", injuries: 1, deaths: 0 }
+                ];
+                
+                renderTable();
+                updateStats();
+                updateCharts();
+                generateInsight();
+                if (mapObj) updateMap();
+                
+                document.getElementById('table-body').insertAdjacentHTML('afterbegin', `<tr><td colspan="7" style="text-align:center; background-color: rgba(239, 68, 68, 0.1); color:var(--danger)"><strong>⚠️ Note:</strong> Connected to offline DEMO DATA. To save new records or view real database metrics, please start your Spring Boot server.</td></tr>`);
+            }
+        }
+
+        // --- Rendering ---
+        function renderTable() {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+            
+            const searchTerm = document.getElementById('global-search').value.toLowerCase();
+            const filterSeverity = document.getElementById('filter-severity').value;
+            
+            accidents.forEach(acc => {
+                // Filters
+                if(filterSeverity && acc.severity !== filterSeverity) return;
+                const searchString = `${acc.location} ${acc.cause} ${acc.vehicleType}`.toLowerCase();
+                if(searchTerm && !searchString.includes(searchTerm)) return;
+
+                const tr = document.createElement('tr');
+                
+                // Badge color logic
+                let badgeClass = 'minor';
+                if(acc.severity === 'Fatal') badgeClass = 'fatal';
+                if(acc.severity === 'Severe') badgeClass = 'severe';
+
+                tr.innerHTML = `
+                    <td>
+                        <div style="font-weight:500">${acc.date}</div>
+                        <div style="font-size:0.8rem; color:var(--text-muted)">${acc.time.substring(0,5)}</div>
+                    </td>
+                    <td style="font-weight:500;">${acc.location}</td>
+                    <td><i class="fa-solid fa-car text-muted"></i> ${acc.vehicleType}</td>
+                    <td>${acc.cause}</td>
+                    <td><span class="badge ${badgeClass}">${acc.severity}</span></td>
+                    <td>
+                        <span style="color:var(--danger)"><i class="fa-solid fa-skull"></i> ${acc.deaths}</span>
+                        <span style="color:var(--warning); margin-left:8px;"><i class="fa-solid fa-crutch"></i> ${acc.injuries}</span>
+                    </td>
+                    <td class="action-btns">
+                        <button class="edit-btn" onclick="editRecord(${acc.id})" title="Edit"><i class="fa-solid fa-pen"></i></button>
+                        <button class="del-btn" onclick="deleteRecord(${acc.id})" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function filterTable() {
+            renderTable();
+        }
+
+        function updateStats() {
+            document.getElementById('stat-total').innerText = accidents.length;
+            
+            const totalDeaths = accidents.reduce((sum, a) => sum + (a.deaths || 0), 0);
+            document.getElementById('stat-deaths').innerText = totalDeaths;
+            
+            const totalInjuries = accidents.reduce((sum, a) => sum + (a.injuries || 0), 0);
+            document.getElementById('stat-injuries').innerText = totalInjuries;
+            
+            // This month calc
+            const now = new Date();
+            const currMonth = now.getMonth();
+            const currYear = now.getFullYear();
+            const recent = accidents.filter(a => {
+                const d = new Date(a.date);
+                return d.getMonth() === currMonth && d.getFullYear() === currYear;
+            }).length;
+            document.getElementById('stat-recent').innerText = recent;
+            
+            // Peak time calc
+            if(accidents.length > 0) {
+                let times = { "Night (12A-6A)":0, "Morning (6A-12P)":0, "Afternoon (12P-6P)":0, "Evening (6P-12A)":0 };
+                accidents.forEach(a => {
+                    if(!a.time) return;
+                    let hour = parseInt(a.time.split(':')[0]);
+                    if(hour >= 0 && hour < 6) times["Night (12A-6A)"]++;
+                    else if(hour >= 6 && hour < 12) times["Morning (6A-12P)"]++;
+                    else if(hour >= 12 && hour < 18) times["Afternoon (12P-6P)"]++;
+                    else times["Evening (6P-12A)"]++;
+                });
+                const peakTime = Object.keys(times).reduce((a, b) => times[a] > times[b] ? a : b);
+                document.getElementById('stat-time').innerText = peakTime;
+            }
+        }
+
+        function generateInsight() {
+            const tb = document.getElementById('ai-insight-text');
+            if(accidents.length === 0) {
+                tb.innerText = "No data available yet. Start adding records to get insights.";
+                return;
+            }
+            
+            // Find most common cause
+            const causes = {};
+            accidents.forEach(a => causes[a.cause] = (causes[a.cause] || 0) + 1);
+            const topCause = Object.keys(causes).reduce((a, b) => causes[a] > causes[b] ? a : b);
+            
+            // Find most dangerous location
+            const locs = {};
+            accidents.forEach(a => locs[a.location] = (locs[a.location] || 0) + a.deaths + a.injuries);
+            const topLoc = Object.keys(locs).reduce((a, b) => locs[a] > locs[b] ? a : b);
+            
+            tb.innerHTML = `<strong>${topCause}</strong> is leading factor in incidents. Ensure targeted precautions around <strong>${topLoc}</strong> due to high casualty density.`;
+        }
+
+        // --- Charts System ---
+        function updateCharts() {
+            // Trend Timeline Chart
+            const dates = {};
+            accidents.forEach(a => {
+                // Get Year-Month (e.g. 2024-01)
+                const ym = a.date.substring(0, 7); 
+                dates[ym] = (dates[ym] || 0) + 1;
+            });
+            const sortedDates = Object.keys(dates).sort();
+            const trendData = sortedDates.map(d => dates[d]);
+
+            const canvTrend = document.getElementById('trendChart');
+            if(trendChartObj) trendChartObj.destroy();
+            trendChartObj = new Chart(canvTrend, {
+                type: 'line',
+                data: {
+                    labels: sortedDates,
+                    datasets: [{
+                        label: 'Incidents',
+                        data: trendData,
+                        borderColor: '#4f46e5',
+                        backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            // Cause Breakdown Pie Chart
+            const causes = {};
+            accidents.forEach(a => causes[a.cause] = (causes[a.cause] || 0) + 1);
+            
+            const canvCause = document.getElementById('causeChart');
+            if(causeChartObj) causeChartObj.destroy();
+            causeChartObj = new Chart(canvCause, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(causes),
+                    datasets: [{
+                        data: Object.values(causes),
+                        backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#64748b'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { position: 'right' } }
+                }
+            });
+
+            // Vehicle Type Bar Chart
+            const vehicles = {};
+            accidents.forEach(a => vehicles[a.vehicleType] = (vehicles[a.vehicleType] || 0) + 1);
+            
+            const canvVehicle = document.getElementById('vehicleChart');
+            if(vehicleChartObj) vehicleChartObj.destroy();
+            vehicleChartObj = new Chart(canvVehicle, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(vehicles),
+                    datasets: [{
+                        label: 'Incidents by Vehicle',
+                        data: Object.values(vehicles),
+                        backgroundColor: '#10b981',
+                        borderRadius: 4
+                    }]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // --- Modals / Forms ---
+        function openModal() {
+            document.getElementById('accident-form').reset();
+            document.getElementById('form-id').value = '';
+            
+            // Defaults to today
+            const now = new Date();
+            document.getElementById('form-date').value = now.toISOString().split('T')[0];
+            document.getElementById('form-time').value = now.toTimeString().substring(0,5);
+
+            document.getElementById('modal-title').innerText = 'Record New Accident';
+            document.getElementById('addModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('addModal').style.display = 'none';
+        }
+
+        function editRecord(id) {
+            const acc = accidents.find(a => a.id === id);
+            if(!acc) return;
+            
+            document.getElementById('form-id').value = acc.id;
+            document.getElementById('form-date').value = acc.date;
+            document.getElementById('form-time').value = acc.time;
+            document.getElementById('form-location').value = acc.location;
+            document.getElementById('form-vehicle').value = acc.vehicleType;
+            document.getElementById('form-severity').value = acc.severity;
+            document.getElementById('form-cause').value = acc.cause;
+            document.getElementById('form-injuries').value = acc.injuries;
+            document.getElementById('form-deaths').value = acc.deaths;
+            
+            document.getElementById('modal-title').innerText = 'Update Record #' + id;
+            document.getElementById('addModal').style.display = 'flex';
+        }
+
+        async function saveData() {
+            const id = document.getElementById('form-id').value;
+            const payload = {
+                date: document.getElementById('form-date').value,
+                time: document.getElementById('form-time').value + ":00", // append seconds for LocalTime
+                location: document.getElementById('form-location').value,
+                vehicleType: document.getElementById('form-vehicle').value,
+                severity: document.getElementById('form-severity').value,
+                cause: document.getElementById('form-cause').value,
+                injuries: parseInt(document.getElementById('form-injuries').value),
+                deaths: parseInt(document.getElementById('form-deaths').value)
+            };
+
+            const method = id ? 'PUT' : 'POST';
+            const url = id ? `${API_URL}/${id}` : API_URL;
+
+            try {
+                const res = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if(!res.ok) throw new Error("Failed to save");
+                closeModal();
+                showToast(id ? "Record Updated" : "New Record Logged");
+                fetchAccidents();
+            } catch(e) {
+                alert("Error saving data. Make sure fields are filled correctly.");
+                console.error(e);
+            }
+        }
+
+        async function deleteRecord(id) {
+            if(!confirm("Are you sure you want to permanently delete this record?")) return;
+            try {
+                const res = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                if(!res.ok) throw new Error("Delete failed");
+                showToast("Record Deleted");
+                fetchAccidents();
+            } catch(e) {
+                console.error(e);
+            }
+        }
+
+        // --- Export CSV ---
+        function exportCSV() {
+            if(accidents.length === 0) return alert("No data to export.");
+            
+            const headers = ['ID', 'Date', 'Time', 'Location', 'Vehicle', 'Cause', 'Severity', 'Injuries', 'Deaths'];
+            const rows = accidents.map(a => [
+                a.id, a.date, a.time, `"${a.location}"`, a.vehicleType, a.cause, a.severity, a.injuries, a.deaths
+            ]);
+            
+            let csvContent = "data:text/csv;charset=utf-8," + headers.join(",") + "\n";
+            rows.forEach(row => { csvContent += row.join(",") + "\n"; });
+            
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `road_accidents_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("Export successful!");
+        }
+
+        // Init App On Load
+        window.addEventListener('DOMContentLoaded', () => {
+            Chart.defaults.color = '#94a3b8'; // Default Chart text text to dark-theme contrast
+            fetchAccidents();
+        });
+
+    </script>
+</body>
+</html>
